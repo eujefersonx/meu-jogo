@@ -1,5 +1,6 @@
-# Receita que o GitHub segue pra transformar a pasta "jogo" num APK.
-# Roda sozinha toda vez que algum arquivo muda no repositório.
+# Receita que o GitHub segue pra transformar o projeto num APK.
+# O projeto inteiro (jogo + código Android) vem num arquivo só: projeto.zip
+# Roda sozinha toda vez que algo muda no repositório.
 # O APK sai em: Releases > "ultima-versao" > jogo.apk
 
 name: Gerar APK
@@ -16,15 +17,18 @@ concurrency:
   group: gerar-apk
   cancel-in-progress: true
 
-env:
-  NOME_DO_APP: "Caçada Neon"
-  PACOTE: "com.cacadaneon.app"
-
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Abrir o projeto.zip
+        run: |
+          set -e
+          rm -rf jogo android
+          unzip -q -o projeto.zip
+          echo "Arquivos do jogo:"; du -sh jogo jogo/assets/* || true
 
       - uses: actions/setup-java@v4
         with:
@@ -35,110 +39,6 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Montar projeto Android em volta do jogo
-        run: |
-          set -e
-          PASTA_PACOTE="android/app/src/main/java/$(echo "$PACOTE" | tr . /)"
-          mkdir -p "$PASTA_PACOTE" android/app/src/main/res/values
-
-          cat > android/settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "jogo"
-          include ':app'
-          EOF
-
-          cat > android/build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.5.2' apply false }
-          EOF
-
-          cat > android/app/build.gradle <<EOF
-          plugins { id 'com.android.application' }
-          android {
-              namespace '$PACOTE'
-              compileSdk 34
-              defaultConfig {
-                  applicationId '$PACOTE'
-                  minSdk 21
-                  targetSdk 34
-                  versionCode ${GITHUB_RUN_NUMBER}
-                  versionName '1.${GITHUB_RUN_NUMBER}'
-              }
-              sourceSets { main { assets.srcDirs = ['../../jogo'] } }
-          }
-          EOF
-
-          cat > android/app/src/main/res/values/strings.xml <<EOF
-          <resources><string name="app_name">$NOME_DO_APP</string></resources>
-          EOF
-
-          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-              <uses-permission android:name="android.permission.VIBRATE" />
-              <application android:label="@string/app_name"
-                           android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
-                           android:hardwareAccelerated="true">
-                  <activity android:name=".MainActivity"
-                            android:exported="true"
-                            android:screenOrientation="sensorLandscape"
-                            android:configChanges="orientation|screenSize|keyboardHidden">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat > "$PASTA_PACOTE/MainActivity.java" <<EOF
-          package $PACOTE;
-
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.view.View;
-          import android.view.WindowManager;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-
-          public class MainActivity extends Activity {
-              private WebView web;
-
-              @Override
-              protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                  web = new WebView(this);
-                  WebSettings s = web.getSettings();
-                  s.setJavaScriptEnabled(true);
-                  s.setDomStorageEnabled(true);
-                  s.setMediaPlaybackRequiresUserGesture(false);
-                  s.setAllowFileAccess(true);
-                  setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
-              }
-
-              @Override
-              public void onWindowFocusChanged(boolean foco) {
-                  super.onWindowFocusChanged(foco);
-                  if (foco) web.setSystemUiVisibility(
-                      View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN |
-                      View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-                      View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (web.canGoBack()) web.goBack(); else super.onBackPressed();
-              }
-
-              @Override protected void onPause() { super.onPause(); web.onPause(); }
-              @Override protected void onResume() { super.onResume(); web.onResume(); }
-          }
-          EOF
-
       # Guarda a "assinatura" do app, pra dar pra atualizar sem desinstalar
       - uses: actions/cache@v4
         with:
@@ -146,14 +46,15 @@ jobs:
           key: assinatura-debug-v1
 
       - name: Compilar APK
-        run: gradle -p android assembleDebug --no-daemon
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
 
       - name: Publicar APK pra baixar no celular
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk jogo.apk
+          ls -la jogo.apk
           gh release delete ultima-versao --yes --cleanup-tag || true
           gh release create ultima-versao jogo.apk \
-            --title "Última versão (build ${GITHUB_RUN_NUMBER})" \
+            --title "Última Horda (build ${GITHUB_RUN_NUMBER})" \
             --notes "Baixa o jogo.apk aqui embaixo e instala no celular."
