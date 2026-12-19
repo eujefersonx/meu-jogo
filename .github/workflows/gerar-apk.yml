@@ -11,9 +11,14 @@ on:
 permissions:
   contents: write
 
+# Se subir duas mudanças seguidas, só a última vira APK
+concurrency:
+  group: gerar-apk
+  cancel-in-progress: true
+
 env:
-  NOME_DO_APP: "Meu Jogo"
-  PACOTE: "com.meujogo.app"
+  NOME_DO_APP: "Caçada Neon"
+  PACOTE: "com.cacadaneon.app"
 
 jobs:
   apk:
@@ -69,11 +74,15 @@ jobs:
 
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.VIBRATE" />
               <application android:label="@string/app_name"
                            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
                            android:hardwareAccelerated="true">
                   <activity android:name=".MainActivity"
                             android:exported="true"
+                            android:screenOrientation="sensorLandscape"
                             android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
@@ -90,6 +99,7 @@ jobs:
           import android.app.Activity;
           import android.os.Bundle;
           import android.view.View;
+          import android.view.WindowManager;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
 
@@ -99,6 +109,7 @@ jobs:
               @Override
               protected void onCreate(Bundle b) {
                   super.onCreate(b);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   web = new WebView(this);
                   WebSettings s = web.getSettings();
                   s.setJavaScriptEnabled(true);
