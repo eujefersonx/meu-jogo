@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Meu Jogo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<script>
+// Jogo de teste: só pra provar que o APK funciona. Depois a gente troca pelo jogo de verdade.
+const tela = document.getElementById('tela');
+const ctx = tela.getContext('2d');
+let bolas = [];
+
+function ajustar() { tela.width = innerWidth; tela.height = innerHeight; }
+addEventListener('resize', ajustar);
+ajustar();
+
+tela.addEventListener('pointerdown', e => {
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 5;
+    bolas.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+                 r: 6 + Math.random() * 10, cor: `hsl(${Math.random() * 360},90%,60%)`, vida: 90 });
+  }
+});
+
+function loop() {
+  ctx.fillStyle = 'rgba(17,17,17,0.3)';
+  ctx.fillRect(0, 0, tela.width, tela.height);
+  bolas = bolas.filter(b => b.vida-- > 0);
+  for (const b of bolas) {
+    b.vy += 0.15; b.x += b.vx; b.y += b.vy;
+    ctx.globalAlpha = b.vida / 90;
+    ctx.fillStyle = b.cor;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Toca na tela!', tela.width / 2, 50);
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
