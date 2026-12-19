@@ -39,11 +39,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      # Guarda a "assinatura" do app, pra dar pra atualizar sem desinstalar
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: assinatura-debug-v1
+      # Assinatura FIXA do app (pra atualizar sem desinstalar).
+      # A chave fica guardada em Settings > Secrets > Actions > ASSINATURA_APK (ninguém de fora vê).
+      - name: Colocar a assinatura fixa
+        env:
+          ASSINATURA: ${{ secrets.ASSINATURA_APK }}
+        run: |
+          if [ -n "$ASSINATURA" ]; then
+            echo "$ASSINATURA" | base64 -d > android/app/assinatura.p12
+            echo "assinatura fixa ok"
+          else
+            echo "::warning::Segredo ASSINATURA_APK não configurado: o APK sai com assinatura aleatória"
+          fi
 
       - name: Compilar APK
         run: gradle -p android assembleDebug --no-daemon --stacktrace
