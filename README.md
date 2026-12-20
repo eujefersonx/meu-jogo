@@ -1,3 +1,1 @@
-# meu-jogo
-
-dadadada
+MEU JOGO DE TIRO
